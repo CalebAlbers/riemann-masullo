@@ -195,4 +195,31 @@ theorem packetCompression_cutoff_traceNorm {ι : Type*} [Preorder ι]
   simp only [htrace]
   exact squeeze_zero (fun _ ↦ norm_nonneg _) (fun _ ↦ norm_hilbertTrace_le _) htraceNorm
 
+/-- The orbital truncation error is uniform under contractive physical
+cutoffs. Thus any finite-rank approximation in the quotient trace norm can
+be used alongside cutoff removal in the ambient compression. -/
+theorem packetCompression_cutoff_truncation_le (M : H →L[ℂ] H) (hM : ‖M‖ ≤ 1)
+    (A T : nuclearEndomorphisms H) :
+    let cut (B : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+      ⟨M * (B.val * M), mul_mem_nuclearEndomorphisms_left M
+        ⟨_, mul_mem_nuclearEndomorphisms_right M B⟩⟩
+    traceNorm (cut A - T) ≤ traceNorm (A - T) + traceNorm (cut T - T) := by
+  intro cut
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  let C := (traceNorm_normedSpaceCore (H := H)).toCore
+  obtain ⟨hN, hbound⟩ := traceNorm_sandwich_le (A - T).val (A - T).property M M
+  have he : (⟨_, hN⟩ : nuclearEndomorphisms H) = cut (A - T) := Subtype.ext rfl
+  have hcut : traceNorm (cut (A - T)) ≤ traceNorm (A - T) := by
+    rw [he] at hbound
+    exact hbound.trans (mul_le_of_le_one_left (C.norm_nonneg _)
+      ((mul_le_of_le_one_left (norm_nonneg M) hM).trans hM))
+  have hsplit : cut A - T = cut (A - T) + (cut T - T) := by
+    apply Subtype.ext
+    change M * (A.val * M) - T.val =
+      M * ((A.val - T.val) * M) + (M * (T.val * M) - T.val)
+    simp only [sub_mul, mul_sub]
+    abel
+  rw [hsplit]
+  exact (C.norm_triangle _ _).trans (add_le_add hcut le_rfl)
+
 end RiemannMasullo.Isolated

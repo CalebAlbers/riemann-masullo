@@ -1365,7 +1365,7 @@ theorem sLocalPW_translate_mem_band (u : (SAdeleRing F S)ˣ)
 when its absolute value expands each coordinate by at least the ratio of
 the radii. At a complex place the normalized absolute value is squared. -/
 theorem sLocalPW_translate_mem_box (u : (SAdeleRing F S)ˣ) {X Y : ℝ}
-    (h∞ : ∀ w : InfinitePlace F, Y ≤ X * ‖u.val.1 w‖ ^ w.mult)
+    (hArch : ∀ w : InfinitePlace F, Y ≤ X * ‖u.val.1 w‖ ^ w.mult)
     (hf : ∀ v : S, Y ≤ X * ‖u.val.2 v‖)
     (f : B(S)) (hband : inBand(sLocalPWBox S Y, f)) :
     inBand(sLocalPWBox S X, schwartzBruhatUnitTranslate u f) := by
@@ -1373,7 +1373,7 @@ theorem sLocalPW_translate_mem_box (u : (SAdeleRing F S)ˣ) {X Y : ℝ}
   intro y hy
   constructor
   · intro w
-    have h := (hy.1 w).trans (h∞ w)
+    have h := (hy.1 w).trans (hArch w)
     change ‖u.val.1 w * y.1 w‖ ^ w.mult ≤ X * ‖u.val.1 w‖ ^ w.mult at h
     have hu : u.val.1 w ≠ 0 := by
       have he := congrArg (fun z : SAdeleRing F S ↦ z.1 w) u.val_inv

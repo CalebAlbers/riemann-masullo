@@ -23,7 +23,7 @@ local idèle moves it to the smaller box when the local dilation has the
 required size at every selected place. -/
 theorem primaryDivisorialAbsolutePW_translate_mem_box (S : Finset V)
     (u : (SAdeleRing F S)ˣ) {X Y : ℝ}
-    (h∞ : ∀ w : InfinitePlace F, Y ≤ X * ‖u.val.1 w‖ ^ w.mult)
+    (hArch : ∀ w : InfinitePlace F, Y ≤ X * ‖u.val.1 w‖ ^ w.mult)
     (hfin : ∀ v : S, Y ≤ X * ‖u.val.2 v‖)
     (f : adelePolarSubspace F)
     (hf : f ∈ primaryDivisorialAbsolutePWTests (F := F) S Y) :
@@ -73,6 +73,6 @@ theorem primaryDivisorialAbsolutePW_translate_mem_box (S : Finset V)
   refine ⟨⟨f', hpolar⟩, Submodule.mem_comap.mpr (Submodule.mem_map.mpr
     ⟨schwartzBruhatUnitTranslate u a, ?_, hcomm⟩), rfl⟩
   exact (mem_sLocalPWTests (le_rfl (a := S)) (sLocalPWBox S X) _).mpr
-    ⟨_, hself _, sLocalPW_translate_mem_box u h∞ hfin a hband⟩
+    ⟨_, hself _, sLocalPW_translate_mem_box u hArch hfin a hband⟩
 
 end RiemannMasullo.Isolated
