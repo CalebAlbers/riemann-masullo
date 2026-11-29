@@ -1,0 +1,198 @@
+module
+
+public import RiemannMasullo.AppC_LCTVS.Sec3a_part2
+
+/-! # Orthogonal compression of a Paley–Wiener packet
+
+The orthogonal section of a fixed-box packet realizes its nuclear action as an
+ambient compression. Two-sided physical cutoffs can be removed from this
+compression in trace norm. Nothing imports this file.
+-/
+
+@[expose] public noncomputable section
+
+open Filter
+open scoped Topology TensorProduct
+
+namespace RiemannMasullo.Isolated
+
+variable {H Q : Type*}
+  [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+  [NormedAddCommGroup Q] [InnerProductSpace ℂ Q] [CompleteSpace Q]
+
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. A contractive section and retraction
+lift a nuclear packet action, preserving its trace and trace norm.
+Reconstruction: use the orthogonal section of the completed relative quotient
+for the ambient operator. -/
+theorem packetCompression_trace (q : H →L[ℂ] Q) (j : Q →L[ℂ] H)
+    (hqj : q.comp j = ContinuousLinearMap.id ℂ Q) (hq : ‖q‖ ≤ 1) (hj : ‖j‖ ≤ 1)
+    (A : nuclearEndomorphisms Q) :
+    ∃ h : IsNuclearOperator (j.comp (A.val.comp q)),
+      traceNorm ⟨_, h⟩ = traceNorm A ∧ hilbertTrace ⟨_, h⟩ = hilbertTrace A := by
+  have hjinj : Function.Injective j := by
+    intro x y h
+    have he := congrArg q h
+    change (q.comp j) x = (q.comp j) y at he
+    simpa only [hqj, ContinuousLinearMap.id_apply] using he
+  have hAq : IsNuclearOperator (A.val.comp q) := by
+    obtain ⟨c, φ, y, hc, hφ, hy, hA⟩ :=
+      (isNuclearOperator_iff_isBanachNuclear A.val).mp A.property
+    apply (isNuclearOperator_iff_isBanachNuclear (A.val.comp q)).mpr
+    refine ⟨c, fun n ↦ (φ n).comp q, y, hc, ?_, hy, fun x ↦ hA (q x)⟩
+    have hbound (n : ℕ) : ‖(φ n).comp q‖ ≤ ‖φ n‖ * ‖q‖ := (φ n).opNorm_comp_le q
+    apply tendsto_iff_norm_sub_tendsto_zero.mpr
+    simp only [sub_zero]
+    exact squeeze_zero (fun _ ↦ norm_nonneg _) hbound (by simpa using hφ.norm.mul_const ‖q‖)
+  obtain ⟨hN, hup⟩ := traceNorm_sandwich_le A.val A.property q j
+  let N : nuclearEndomorphisms H := ⟨j.comp (A.val.comp q), hN⟩
+  obtain ⟨hback, hlow⟩ := traceNorm_sandwich_le N.val N.property j q
+  have he : q.comp (N.val.comp j) = A.val := by
+    ext x
+    have hqj' (u : Q) : q (j u) = u := congrArg (fun f : Q →L[ℂ] Q ↦ f u) hqj
+    simp only [N, ContinuousLinearMap.comp_apply, hqj']
+  have hnonnegQ : 0 ≤ traceNorm A := by
+    let : Norm (nuclearEndomorphisms Q) := ⟨traceNorm⟩
+    exact (traceNorm_normedSpaceCore (H := Q)).toCore.norm_nonneg A
+  have hnonnegH : 0 ≤ traceNorm N := by
+    let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+    exact (traceNorm_normedSpaceCore (H := H)).toCore.norm_nonneg N
+  have hlow' : traceNorm A ≤ ‖q‖ * ‖j‖ * traceNorm N := by
+    rw [show (⟨_, hback⟩ : nuclearEndomorphisms Q) = A from Subtype.ext he] at hlow
+    exact hlow
+  refine ⟨hN, le_antisymm (hup.trans ?_) (hlow'.trans ?_), ?_⟩
+  · exact mul_le_of_le_one_left hnonnegQ ((mul_le_of_le_one_left (norm_nonneg q) hj).trans hq)
+  · exact mul_le_of_le_one_left hnonnegH ((mul_le_of_le_one_left (norm_nonneg j) hq).trans hj)
+  have htrace := nuclearTrace_factor_comps (hilbert_approximationProperty (H := Q))
+    (hilbert_approximationProperty (H := H)) j hjinj (A.val.comp q) hAq
+  have hret : (A.val.comp q).comp j = A.val := by
+    rw [ContinuousLinearMap.comp_assoc, hqj, ContinuousLinearMap.comp_id]
+  let A' : nuclearEndomorphisms Q :=
+    ⟨(A.val.comp q).comp j, (isNuclearOperator_factor_comps j hjinj _ hAq).1⟩
+  have hAt : A' = A := Subtype.ext hret
+  rw [show (⟨_, hN⟩ : nuclearEndomorphisms H) = N from rfl, ← hAt,
+    hilbertTrace_eq_nuclearTrace, hilbertTrace_eq_nuclearTrace]
+  exact htrace.symm
+
+omit [CompleteSpace H] in
+private theorem packetCompression_tensor_finiteDimensional
+    (z : StrongDual ℂ H ⊗[ℂ] H) :
+    FiniteDimensional ℂ (tensorToFiniteRank z).toLinearMap.range := by
+  induction z using TensorProduct.inductionOn with
+  | tmul φ y =>
+    have := FiniteDimensional.span_of_finite ℂ (Set.finite_singleton y)
+    apply Submodule.finiteDimensional_of_le (S₂ := ℂ ∙ y)
+    rintro _ ⟨x, rfl⟩
+    exact Submodule.mem_span_singleton.mpr ⟨φ x, (tensorToFiniteRank_tmul φ y x).symm⟩
+  | add z w hz hw =>
+    rw [map_add, ContinuousLinearMap.toLinearMap_add]
+    exact Submodule.finiteDimensional_of_le (LinearMap.range_add_le _ _)
+
+private theorem packetCompression_stronglyNull_mul {ι : Type*} [Preorder ι]
+    [IsDirectedOrder ι] [Nonempty ι] (M : ι → H →L[ℂ] H)
+    (hM : ∀ x, Tendsto (fun i ↦ M i x) atTop (𝓝 0))
+    (hbound : ∀ i, ‖M i‖ ≤ 2) (T : nuclearEndomorphisms H) :
+    Tendsto (fun i ↦ traceNorm ⟨M i * T.val, mul_mem_nuclearEndomorphisms_left (M i) T⟩)
+      atTop (𝓝 0) := by
+  let product (i : ι) (A : nuclearEndomorphisms H) : nuclearEndomorphisms H :=
+    ⟨M i * A.val, mul_mem_nuclearEndomorphisms_left (M i) A⟩
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  have hc := (traceNorm_normedSpaceCore (H := H)).toCore
+  have hnonneg (A : nuclearEndomorphisms H) : 0 ≤ traceNorm A := hc.norm_nonneg A
+  change Tendsto (fun i ↦ traceNorm (product i T)) atTop (𝓝 0)
+  refine Metric.tendsto_nhds.mpr fun ε hε ↦ ?_
+  obtain ⟨z, hz⟩ := exists_tensorToFiniteRank_traceNorm_sub_lt T (show 0 < ε / 4 by positivity)
+  let F : nuclearEndomorphisms H :=
+    ⟨tensorToFiniteRank z, tensorToFiniteRank_mem_nuclearEndomorphisms z⟩
+  obtain ⟨_, hF⟩ := tendsto_traceNorm_mul_finiteRank M hM F.val
+    (packetCompression_tensor_finiteDimensional z)
+  have hF' : Tendsto (fun i ↦ traceNorm (product i F)) atTop (𝓝 0) := hF
+  filter_upwards [(Metric.tendsto_nhds.mp hF' (ε / 2) (half_pos hε))] with i hi
+  have hsplit : product i T = product i (T - F) + product i F := by
+    apply Subtype.ext
+    simp [product, mul_sub]
+  have hb : traceNorm (product i (T - F)) ≤ 2 * traceNorm (T - F) :=
+    (traceNorm_mul_left_le (M i) (T - F)).trans
+      (mul_le_mul_of_nonneg_right (hbound i) (hc.norm_nonneg _))
+  have htri : traceNorm (product i T) ≤
+      traceNorm (product i (T - F)) + traceNorm (product i F) := by
+    rw [hsplit]
+    exact hc.norm_triangle _ _
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (hnonneg (product i F))] at hi
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (hnonneg (product i T))]
+  change traceNorm (T - F) < ε / 4 at hz
+  linarith
+
+private theorem packetCompression_stronglyNull_mul_right {ι : Type*} [Preorder ι]
+    [IsDirectedOrder ι] [Nonempty ι] (M : ι → H →L[ℂ] H)
+    (hM : ∀ x, Tendsto (fun i ↦ M i x) atTop (𝓝 0))
+    (hbound : ∀ i, ‖M i‖ ≤ 2) (hadj : ∀ i, (M i).adjoint = M i)
+    (T : nuclearEndomorphisms H) :
+    Tendsto (fun i ↦ traceNorm ⟨T.val * M i, mul_mem_nuclearEndomorphisms_right (M i) T⟩)
+      atTop (𝓝 0) := by
+  obtain ⟨hn, _⟩ := traceNorm_adjoint_eq T.val T.property
+  apply (packetCompression_stronglyNull_mul M hM hbound ⟨T.val.adjoint, hn⟩).congr
+  intro i
+  obtain ⟨hA, heq⟩ := traceNorm_adjoint_eq _ (mul_mem_nuclearEndomorphisms_right (M i) T)
+  rw [← heq]
+  apply congrArg traceNorm
+  apply Subtype.ext
+  change (M i).comp T.val.adjoint = (T.val.comp (M i)).adjoint
+  rw [ContinuousLinearMap.adjoint_comp, hadj]
+
+/-- Paper: (11.3.2.4)–(11.3.2.5), p. 496. Each nuclear packet compression is
+recovered in trace norm by putting strongly convergent self-adjoint contractive
+cutoffs on both sides. Reconstruction: the cutoffs multiply the orthogonal
+packet compression in the strip space. -/
+theorem packetCompression_cutoff_traceNorm {ι : Type*} [Preorder ι]
+    [IsDirectedOrder ι] [Nonempty ι] (M : ι → H →L[ℂ] H)
+    (hM : ∀ x, Tendsto (fun i ↦ M i x) atTop (𝓝 x))
+    (hcontract : ∀ i, ‖M i‖ ≤ 1) (hadj : ∀ i, (M i).adjoint = M i)
+    (T : nuclearEndomorphisms H) :
+    let cut (i : ι) : nuclearEndomorphisms H :=
+      ⟨M i * (T.val * M i), mul_mem_nuclearEndomorphisms_left (M i)
+        ⟨_, mul_mem_nuclearEndomorphisms_right (M i) T⟩⟩
+    Tendsto (fun i ↦ traceNorm (cut i - T)) atTop (𝓝 0) ∧
+      Tendsto (fun i ↦ hilbertTrace (cut i)) atTop (𝓝 (hilbertTrace T)) := by
+  intro cut
+  let D (i : ι) : H →L[ℂ] H := M i - 1
+  have hD (x : H) : Tendsto (fun i ↦ D i x) atTop (𝓝 0) := by
+    simpa [D] using (hM x).sub (tendsto_const_nhds : Tendsto (fun _ : ι ↦ x) atTop (𝓝 x))
+  have hb (i : ι) : ‖D i‖ ≤ 2 := (norm_sub_le _ _).trans (by
+    have hI : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
+    linarith [hcontract i])
+  have hd (i : ι) : (D i).adjoint = D i := by
+    simp [D, hadj i, ContinuousLinearMap.adjoint_one]
+  let left (i : ι) : nuclearEndomorphisms H :=
+    ⟨D i * T.val, mul_mem_nuclearEndomorphisms_left (D i) T⟩
+  let right (i : ι) : nuclearEndomorphisms H :=
+    ⟨T.val * D i, mul_mem_nuclearEndomorphisms_right (D i) T⟩
+  let rest (i : ι) : nuclearEndomorphisms H :=
+    ⟨M i * (right i).val, mul_mem_nuclearEndomorphisms_left (M i) (right i)⟩
+  have hsplit (i : ι) : cut i - T = rest i + left i := by
+    apply Subtype.ext
+    change M i * (T.val * M i) - T.val = M i * (T.val * D i) + D i * T.val
+    simp only [D, mul_sub, sub_mul, mul_one, one_mul]
+    abel
+  let : Norm (nuclearEndomorphisms H) := ⟨traceNorm⟩
+  have hc := (traceNorm_normedSpaceCore (H := H)).toCore
+  have htail (i : ι) : traceNorm (cut i - T) ≤ traceNorm (right i) + traceNorm (left i) := by
+    rw [hsplit]
+    have hrest : traceNorm (rest i) ≤ traceNorm (right i) :=
+      (traceNorm_mul_left_le (M i) (right i)).trans
+        (mul_le_of_le_one_left (hc.norm_nonneg _) (hcontract i))
+    have htriangle : traceNorm (rest i + left i) ≤ traceNorm (rest i) + traceNorm (left i) :=
+      hc.norm_triangle _ _
+    exact htriangle.trans (add_le_add hrest le_rfl)
+  have htraceNorm : Tendsto (fun i ↦ traceNorm (cut i - T)) atTop (𝓝 0) :=
+    squeeze_zero (fun _ ↦ hc.norm_nonneg _) htail (by
+      simpa only [add_zero] using
+        (packetCompression_stronglyNull_mul_right D hD hb hd T).add
+          (packetCompression_stronglyNull_mul D hD hb T))
+  refine ⟨htraceNorm, ?_⟩
+  obtain ⟨trace, htrace⟩ := hilbertTrace_linear (H := H)
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  simp only [← htrace, ← map_sub]
+  simp only [htrace]
+  exact squeeze_zero (fun _ ↦ norm_nonneg _) (fun _ ↦ norm_hilbertTrace_le _) htraceNorm
+
+end RiemannMasullo.Isolated
