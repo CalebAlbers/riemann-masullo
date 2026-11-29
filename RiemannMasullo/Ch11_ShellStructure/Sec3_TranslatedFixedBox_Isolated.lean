@@ -21,7 +21,7 @@ local notation "V" => HeightOneSpectrum (𝓞 F)
 set_option quotPrecheck false
 
 open MeasureTheory
-open scoped NNReal
+open scoped NNReal Topology
 
 variable {S : Finset V}
 
@@ -44,64 +44,6 @@ private theorem sLocalAbsolutePW_translate_support {G : Type*} [TopologicalSpace
   have hcomp : IsCompact (e ⁻¹' tsupport φ) := e.isCompact_preimage.mpr hc
   exact ⟨hcomp.of_isClosed_subset (isClosed_tsupport ψ) hsub,
     hsub.trans ((Set.preimage_mono hφ).trans hs)⟩
-
-/-- The S-adelic Fourier transform of a unit translate is a nonnegative multiple of the
-dilate of the Fourier transform by the same unit. -/
-private theorem sLocalAbsolutePW_translate_fourier {F : Type*} [Field F] [NumberField F]
-    {T : Finset (HeightOneSpectrum (𝓞 F))} (u : (SAdeleRing F T)ˣ) :
-    ∃ b : ℝ≥0, ∀ (f : SchwartzBruhat (Multiplicative (SAdeleRing F T))) (y : SAdeleRing F T),
-      sAdeleSchwartzFourier (schwartzBruhatUnitTranslate u f) (Multiplicative.ofAdd y) =
-        ((b : ℝ) : ℂ) * sAdeleSchwartzFourier f (Multiplicative.ofAdd ((u : SAdeleRing F T) * y)) := by
-  let A := SAdeleRing F T
-  let G := Multiplicative A
-  let (w : InfinitePlace F) : MeasurableSpace w.Completion := borel _
-  let (v : HeightOneSpectrum (𝓞 F)) : MeasurableSpace (v.adicCompletion F) := borel _
-  let : MeasurableSpace (InfiniteAdeleRing F) :=
-    inferInstanceAs (MeasurableSpace ((w : InfinitePlace F) → w.Completion))
-  let : MeasurableSpace A :=
-    inferInstanceAs (MeasurableSpace (InfiniteAdeleRing F × ((v : T) → v.val.adicCompletion F)))
-  let μ : MeasureTheory.Measure G := sAdditiveTamagawaMeasure F T
-  obtain ⟨hT₂, hLC, hBor, hHaar, hReg⟩ := sAdele_fourierMeasure (F := F) (S := T)
-  let : T2Space G := hT₂
-  let : LocallyCompactSpace G := hLC
-  let : BorelSpace G := hBor
-  let : μ.IsHaarMeasure := hHaar
-  let : μ.Regular := hReg
-  let d : G ≃ₜ* G :=
-    { toFun := fun x ↦ Multiplicative.ofAdd ((↑u⁻¹ : A) * x.toAdd)
-      invFun := fun x ↦ Multiplicative.ofAdd ((u : A) * x.toAdd)
-      left_inv := fun x ↦ Multiplicative.ext (by simp [← mul_assoc])
-      right_inv := fun x ↦ Multiplicative.ext (by simp [← mul_assoc])
-      map_mul' := fun x y ↦ Multiplicative.ext (mul_add _ _ _)
-      continuous_toFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd)
-      continuous_invFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd) }
-  let ν := μ.map d
-  let : ν.IsHaarMeasure := d.isHaarMeasure_map μ
-  let : ν.Regular := MeasureTheory.Measure.Regular.map d.toHomeomorph
-  refine ⟨ν.haarScalarFactor μ, fun f y ↦ ?_⟩
-  let k : G → ℂ := fun x ↦
-    f x * star ((sAdeleStandardCharacter F T (x.toAdd * ((u : A) * y)) : Circle) : ℂ)
-  have h1 : (∫ x : G, k (d.toHomeomorph.toMeasurableEquiv x) ∂μ) =
-      ((ν.haarScalarFactor μ : ℝ) : ℂ) * ∫ x : G, k x ∂μ := by
-    rw [← MeasureTheory.integral_map_equiv d.toHomeomorph.toMeasurableEquiv k]
-    change (∫ x : G, k x ∂ν) = _
-    calc
-      _ = ∫ x : G, k x ∂(ν.haarScalarFactor μ • μ) :=
-        congrArg (fun m : MeasureTheory.Measure G ↦ ∫ x : G, k x ∂m)
-          (MeasureTheory.Measure.isMulLeftInvariant_eq_smul_of_regular ν μ)
-      _ = _ := by
-        rw [MeasureTheory.integral_smul_nnreal_measure]
-        rfl
-  refine Eq.trans ?_ h1
-  change (∫ x : A, f (Multiplicative.ofAdd ((↑u⁻¹ : A) * x)) *
-    star ((sAdeleStandardCharacter F T (x * y) : Circle) : ℂ) ∂(sAdditiveTamagawaMeasure F T)) =
-    ∫ x : A, f (Multiplicative.ofAdd ((↑u⁻¹ : A) * x)) *
-      star ((sAdeleStandardCharacter F T (((↑u⁻¹ : A) * x) * ((u : A) * y)) : Circle) : ℂ)
-      ∂(sAdditiveTamagawaMeasure F T)
-  refine MeasureTheory.integral_congr_ae (Filter.Eventually.of_forall fun x ↦ ?_)
-  change _ * star ((sAdeleStandardCharacter F T (x * y) : Circle) : ℂ) =
-    _ * star ((sAdeleStandardCharacter F T (((↑u⁻¹ : A) * x) * ((u : A) * y)) : Circle) : ℂ)
-  rw [mul_mul_mul_comm, Units.inv_mul, one_mul]
 
 /-- A multiplicative translate moves a test to a smaller Fourier region if
 the inverse image of the old region is contained in the new one. The condition

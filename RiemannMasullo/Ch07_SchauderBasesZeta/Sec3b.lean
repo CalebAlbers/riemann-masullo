@@ -1285,7 +1285,7 @@ private theorem sLocalAbsolutePW_translate_support {G : Type*} [TopologicalSpace
 
 /-- The S-adelic Fourier transform of a unit translate is a nonnegative multiple of the
 dilate of the Fourier transform by the same unit. -/
-private theorem sLocalAbsolutePW_translate_fourier {F : Type*} [Field F] [NumberField F]
+theorem sLocalAbsolutePW_translate_fourier {F : Type*} [Field F] [NumberField F]
     {T : Finset (HeightOneSpectrum (𝓞 F))} (u : (SAdeleRing F T)ˣ) :
     ∃ b : ℝ≥0, ∀ (f : SchwartzBruhat (Multiplicative (SAdeleRing F T))) (y : SAdeleRing F T),
       sAdeleSchwartzFourier (schwartzBruhatUnitTranslate u f) (Multiplicative.ofAdd y) =
