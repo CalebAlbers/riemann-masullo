@@ -1,6 +1,7 @@
 module
 
 public import RiemannMasullo.Ch11_ShellStructure.Sec3
+import RiemannMasullo.Ch05_ThetaZSpaces.Sec2
 import RiemannMasullo.Ch05_ThetaZSpaces.Sec5
 import RiemannMasullo.Ch07_SchauderBasesZeta.Sec3b
 
@@ -18,7 +19,7 @@ variable {F : Type*} [Field F] [NumberField F]
 local notation "V" => HeightOneSpectrum (𝓞 F)
 
 /-- Paper: (11.3.1.3), p. 494. Translating a global polar test by an
-(S)-idèle moves it to the smaller box when the local dilation has the
+local idèle moves it to the smaller box when the local dilation has the
 required size at every selected place. -/
 theorem primaryDivisorialAbsolutePW_translate_mem_box (S : Finset V)
     (u : (SAdeleRing F S)ˣ) {X Y : ℝ}
@@ -65,8 +66,7 @@ theorem primaryDivisorialAbsolutePW_translate_mem_box (S : Finset V)
     apply Subtype.ext
     funext x
     rw [← show Multiplicative.ofAdd x.toAdd = x from rfl,
-      sAdeleSchwartzTransition_apply, if_pos (fun w hw ↦ (hw w.property).elim)]
-    rfl
+      sAdeleSchwartzTransition_apply, if_pos (fun w hw ↦ (hw w.property).elim)] <;> rfl
   obtain ⟨a, ha, hband⟩ := (mem_sLocalPWTests (le_rfl (a := S)) (sLocalPWBox S Y) g).mp hg
   rw [hself] at ha
   subst g
