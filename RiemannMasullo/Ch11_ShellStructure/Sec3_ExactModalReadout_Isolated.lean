@@ -79,4 +79,44 @@ noncomputable def packetMode_jetEquiv
     change L i v = a i
     simp [v, map_sum, hCardinal, mul_ite]
 
+/-- A projection onto one orbital mode only needs lifts for that mode's finite jet
+family before projection. Applying the projection gives the cardinal lifts in
+its range, provided it preserves these jet coordinates and the smooth box. -/
+theorem packetMode_exists_cardinals
+    {𝕜 Q J : Type*} [NontriviallyNormedField 𝕜]
+    [NormedAddCommGroup Q] [NormedSpace 𝕜 Q] [DecidableEq J]
+    (W : Submodule 𝕜 Q)
+    (P : Q →L[𝕜] Q) (hP : P.comp P = P)
+    (hPreserves : ∀ x ∈ W, P x ∈ W)
+    (L : J → Q →L[𝕜] 𝕜)
+    (hRead : ∀ x ∈ W, ∀ i, L i (P x) = L i x)
+    (hLift : ∀ a : J → 𝕜, ∃ x ∈ W, ∀ i, L i x = a i) :
+    ∃ b : J → Q, (∀ j, b j ∈ W) ∧ (∀ j, P (b j) = b j) ∧
+      ∀ i j, L i (b j) = if i = j then 1 else 0 := by
+  classical
+  choose x hx hjet using fun j : J ↦ hLift (fun i ↦ if i = j then 1 else 0)
+  refine ⟨fun j ↦ P (x j), fun j ↦ hPreserves _ (hx j), ?_, ?_⟩
+  · intro j
+    exact congrArg (fun T : Q →L[𝕜] Q ↦ T (x j)) hP
+  · intro i j
+    exact (hRead _ (hx j) i).trans (hjet j i)
+
+/-- Transport finite jet interpolation into a smaller smooth box. A common
+dilation can change the jet coordinates by a linear equivalence, so lifting its
+inverse on the desired coordinate vector recovers the prescribed jet. -/
+theorem packetJet_lift_of_dilation
+    {𝕜 Q J : Type*} [NontriviallyNormedField 𝕜]
+    [NormedAddCommGroup Q] [NormedSpace 𝕜 Q]
+    (large small : Submodule 𝕜 Q) (D : Q →ₗ[𝕜] Q)
+    (hBox : ∀ x ∈ large, D x ∈ small)
+    (L : J → Q →L[𝕜] 𝕜) (U : (J → 𝕜) ≃ₗ[𝕜] (J → 𝕜))
+    (hJet : ∀ x ∈ large, (fun i ↦ L i (D x)) = U (fun i ↦ L i x))
+    (hLift : ∀ a : J → 𝕜, ∃ x ∈ large, ∀ i, L i x = a i) :
+    ∀ a : J → 𝕜, ∃ x ∈ small, ∀ i, L i x = a i := by
+  intro a
+  obtain ⟨x, hx, hcoords⟩ := hLift (U.symm a)
+  have heq : (fun i ↦ L i (D x)) = a := by
+    rw [hJet x hx, funext hcoords, U.apply_symm_apply]
+  exact ⟨D x, hBox x hx, congrFun heq⟩
+
 end RiemannMasullo.Isolated

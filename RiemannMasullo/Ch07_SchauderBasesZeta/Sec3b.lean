@@ -1271,9 +1271,9 @@ end AbsoluteLevels
 /-- A dilate of a compactly supported function by a self-homeomorphism is compactly supported,
 and its support stays in a set whose preimage under the homeomorphism it contains. -/
 private theorem sLocalAbsolutePW_translate_support {G : Type*} [TopologicalSpace G]
-    (e : G ≃ₜ G) (b : ℂ) (φ ψ : G → ℂ) (hψ : ∀ x, ψ x = b * φ (e x)) (s : Set G)
-    (hs : e ⁻¹' s ⊆ s) (hc : HasCompactSupport φ) (hφ : tsupport φ ⊆ s) :
-    HasCompactSupport ψ ∧ tsupport ψ ⊆ s := by
+    (e : G ≃ₜ G) (b : ℂ) (φ ψ : G → ℂ) (hψ : ∀ x, ψ x = b * φ (e x))
+    {s t : Set G} (hs : e ⁻¹' s ⊆ t) (hc : HasCompactSupport φ) (hφ : tsupport φ ⊆ s) :
+    HasCompactSupport ψ ∧ tsupport ψ ⊆ t := by
   have hsub : tsupport ψ ⊆ e ⁻¹' tsupport φ := by
     refine closure_minimal (fun x hx ↦ ?_) ((isClosed_tsupport φ).preimage e.continuous)
     refine subset_tsupport φ ?_
@@ -1340,6 +1340,56 @@ private theorem sLocalAbsolutePW_translate_fourier {F : Type*} [Field F] [Number
   change _ * star ((sAdeleStandardCharacter F T (x * y) : Circle) : ℂ) =
     _ * star ((sAdeleStandardCharacter F T (((↑u⁻¹ : A) * x) * ((u : A) * y)) : Circle) : ℂ)
   rw [mul_mul_mul_comm, Units.inv_mul, one_mul]
+
+/-- A multiplicative translate moves a test to a smaller Fourier region if
+the inverse image of the old region is contained in the new one. The condition
+can be imposed at each selected place independently. -/
+theorem sLocalPW_translate_mem_band (u : (SAdeleRing F S)ˣ)
+    {K K' : Set (SAdeleRing F S)}
+    (hK : ∀ y : SAdeleRing F S, u.val * y ∈ K → y ∈ K')
+    (f : B(S)) (hf : inBand(K, f)) :
+    inBand(K', schwartzBruhatUnitTranslate u f) := by
+  obtain ⟨b, hb⟩ := sLocalAbsolutePW_translate_fourier u
+  let e : Multiplicative (SAdeleRing F S) ≃ₜ Multiplicative (SAdeleRing F S) :=
+    { toFun := fun y ↦ Multiplicative.ofAdd ((u : SAdeleRing F S) * y.toAdd)
+      invFun := fun y ↦ Multiplicative.ofAdd ((↑u⁻¹ : SAdeleRing F S) * y.toAdd)
+      left_inv := fun y ↦ Multiplicative.ext (by simp [← mul_assoc])
+      right_inv := fun y ↦ Multiplicative.ext (by simp [← mul_assoc])
+      continuous_toFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd)
+      continuous_invFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd) }
+  exact sLocalAbsolutePW_translate_support e ((b : ℝ) : ℂ) (sAdeleSchwartzFourier f).val
+    (sAdeleSchwartzFourier (schwartzBruhatUnitTranslate u f)).val (fun y ↦ hb f y.toAdd)
+    (fun y hy ↦ hK y.toAdd hy) hf.1 hf.2
+
+/-- A single translate shrinks a Fourier box from radius `Y` to radius `X`
+when its absolute value expands each coordinate by at least the ratio of
+the radii. At a complex place the normalized absolute value is squared. -/
+theorem sLocalPW_translate_mem_box (u : (SAdeleRing F S)ˣ) {X Y : ℝ}
+    (h∞ : ∀ w : InfinitePlace F, Y ≤ X * ‖u.val.1 w‖ ^ w.mult)
+    (hf : ∀ v : S, Y ≤ X * ‖u.val.2 v‖)
+    (f : B(S)) (hband : inBand(sLocalPWBox S Y, f)) :
+    inBand(sLocalPWBox S X, schwartzBruhatUnitTranslate u f) := by
+  apply sLocalPW_translate_mem_band u _ f hband
+  intro y hy
+  constructor
+  · intro w
+    have h := (hy.1 w).trans (h∞ w)
+    change ‖u.val.1 w * y.1 w‖ ^ w.mult ≤ X * ‖u.val.1 w‖ ^ w.mult at h
+    have hu : u.val.1 w ≠ 0 := by
+      have he := congrArg (fun z : SAdeleRing F S ↦ z.1 w) u.val_inv
+      change u.val.1 w * u.inv.1 w = 1 at he
+      exact left_ne_zero_of_mul_eq_one he
+    rw [norm_mul, mul_pow, mul_comm (‖u.val.1 w‖ ^ w.mult)] at h
+    exact le_of_mul_le_mul_right h (pow_pos (norm_pos_iff.mpr hu) _)
+  · intro v
+    have h := (hy.2 v).trans (hf v)
+    change ‖u.val.2 v * y.2 v‖ ≤ X * ‖u.val.2 v‖ at h
+    have hu : u.val.2 v ≠ 0 := by
+      have he := congrArg (fun z : SAdeleRing F S ↦ z.2 v) u.val_inv
+      change u.val.2 v * u.inv.2 v = 1 at he
+      exact left_ne_zero_of_mul_eq_one he
+    rw [norm_mul, mul_comm ‖u.val.2 v‖] at h
+    exact le_of_mul_le_mul_right h (norm_pos_iff.mpr hu)
 
 /-- A level built from a Fourier region that is stable under shrinking by ideles of absolute
 value at least one at the infinite places and one at the finite places is preserved by the
@@ -1420,17 +1470,7 @@ private theorem sLocalAbsolutePW_translate_level (hST : S ⊆ T) (K : Set (SAdel
   rw [key]
   refine Submodule.smul_mem _ _ (Submodule.mem_map_of_mem
     ⟨(mem_sLocalPWTests hST K _).mpr ⟨_, rfl, ?_⟩, ?_⟩)
-  · obtain ⟨b, hb⟩ := sLocalAbsolutePW_translate_fourier gS
-    let e : Multiplicative (SAdeleRing F S) ≃ₜ Multiplicative (SAdeleRing F S) :=
-      { toFun := fun y ↦ Multiplicative.ofAdd ((gS : SAdeleRing F S) * y.toAdd)
-        invFun := fun y ↦ Multiplicative.ofAdd ((↑gS⁻¹ : SAdeleRing F S) * y.toAdd)
-        left_inv := fun y ↦ Multiplicative.ext (by simp [← mul_assoc])
-        right_inv := fun y ↦ Multiplicative.ext (by simp [← mul_assoc])
-        continuous_toFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd)
-        continuous_invFun := continuous_ofAdd.comp (continuous_const.mul continuous_toAdd) }
-    refine sLocalAbsolutePW_translate_support e ((b : ℝ) : ℂ) (sAdeleSchwartzFourier h).val
-      (sAdeleSchwartzFourier (schwartzBruhatUnitTranslate gS h)).val (fun y ↦ hb h y.toAdd)
-      (Multiplicative.toAdd ⁻¹' K) ?_ hband.1 hband.2
+  · apply sLocalPW_translate_mem_band gS _ h hband
     intro y hy
     refine hK gS (fun w' ↦ ?_) (fun v' ↦ ?_) y.toAdd hy
     · have h1 : (gS : SAdeleRing F S).1 w' = Pi.mulSingle w x₀ w' :=
