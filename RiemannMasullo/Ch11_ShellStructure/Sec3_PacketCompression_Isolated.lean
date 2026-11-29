@@ -222,4 +222,73 @@ theorem packetCompression_cutoff_truncation_le (M : H →L[ℂ] H) (hM : ‖M‖
   rw [hsplit]
   exact (C.norm_triangle _ _).trans (add_le_add hcut le_rfl)
 
+/-- An orbital block of rank at most `m` costs at most `m` times its operator norm
+in the original Hilbert norm. The mode projections need no orthogonality here. -/
+theorem packetBlock_traceNorm_le (A : H →L[ℂ] H)
+    [FiniteDimensional ℂ A.toLinearMap.range]
+    {m : ℕ} (hm : Module.finrank ℂ A.toLinearMap.range ≤ m) :
+    ∃ h : IsNuclearOperator A, traceNorm ⟨A, h⟩ ≤ (m : ℝ) * ‖A‖ := by
+  let errors (n : ℕ) : Set ℝ := {r | ∃ S : H →L[ℂ] H,
+    Module.rank ℂ S.toLinearMap.range ≤ (n : Cardinal) ∧ r = ‖S - A‖}
+  have hlow (n : ℕ) : ∀ r ∈ errors n, 0 ≤ r := by
+    rintro _ ⟨_, _, rfl⟩
+    exact norm_nonneg _
+  have hbd (n : ℕ) : BddBelow (errors n) := ⟨0, hlow n⟩
+  have hmem (n : ℕ) : ‖(0 : H →L[ℂ] H) - A‖ ∈ errors n := ⟨0, by simp, rfl⟩
+  have hnonneg (n : ℕ) : 0 ≤ approximationNumber A n := le_csInf ⟨_, hmem n⟩ (hlow n)
+  have hbound (n : ℕ) : approximationNumber A n ≤ ‖A‖ :=
+    (csInf_le (hbd n) (hmem n)).trans_eq (by simp)
+  have hzero (n : ℕ) (hn : n ∉ Finset.range m) : approximationNumber A n = 0 := by
+    have hrank : Module.rank ℂ A.toLinearMap.range ≤ (n : Cardinal) := by
+      rw [← Module.finrank_eq_rank]
+      exact_mod_cast hm.trans (Nat.le_of_not_gt (by simpa using hn))
+    have he : ‖A - A‖ ∈ errors n := ⟨A, hrank, rfl⟩
+    exact le_antisymm ((csInf_le (hbd n) he).trans_eq (by simp)) (hnonneg n)
+  let A' := A.codRestrict A.toLinearMap.range
+    (fun x ↦ LinearMap.mem_range_self A.toLinearMap x)
+  have : ProperSpace A.toLinearMap.range := FiniteDimensional.proper_rclike ℂ _
+  have hA : IsCompactOperator A :=
+    (isCompactOperator_of_locallyCompactSpace_dom A').continuous_comp continuous_subtype_val
+  have hs : Summable (approximationNumber A) := summable_of_ne_finset_zero hzero
+  have hN : IsNuclearOperator A :=
+    (mem_traceClassOperators_iff_isNuclearOperator A).mp
+      ⟨hA, by simpa only [Real.rpow_one] using hs⟩
+  refine ⟨hN, ?_⟩
+  rw [← schattenNorm_one_eq_traceNorm]
+  simp only [schattenNorm, Real.rpow_one, div_one]
+  rw [tsum_eq_sum hzero]
+  exact (Finset.sum_le_sum fun n _ ↦ hbound n).trans_eq (by simp)
+
+/-- A strongly total modal expansion with summably bounded finite-rank blocks
+gives trace-norm truncation in the original Hilbert norm. The scalar error
+bound applies unchanged to every box for which the same block bounds hold. -/
+theorem packetMode_traceNorm_tail {ι κ : Type*}
+    (P : ι → H →L[ℂ] H) (hP : ∀ x, HasSum (fun i ↦ P i x) x)
+    (A : H →L[ℂ] H)
+    (hfin : ∀ i, FiniteDimensional ℂ (A.comp (P i)).toLinearMap.range)
+    (m : ι → ℕ) (hm : ∀ i, Module.finrank ℂ (A.comp (P i)).toLinearMap.range ≤ m i)
+    (b : ι → ℝ) (hb : ∀ i, ‖A.comp (P i)‖ ≤ b i)
+    (hs : Summable b) (hc : Summable (fun i ↦ (m i : ℝ) * b i))
+    (W : κ → Set ι) (l : Filter κ) (hW : ∀ i, ∀ᶠ k in l, i ∈ W k) :
+    ∃ hA : IsNuclearOperator A,
+      ∃ hK : ∀ k, IsNuclearOperator (∑' i : W k, A.comp (P i.val)),
+        (∀ k, traceNorm ((⟨A, hA⟩ : nuclearEndomorphisms H) - ⟨_, hK k⟩) ≤
+          ∑' i : ↥((W k)ᶜ : Set ι), (m i.val : ℝ) * b i.val) ∧
+        Tendsto (fun k ↦ traceNorm
+          ((⟨A, hA⟩ : nuclearEndomorphisms H) - ⟨_, hK k⟩)) l (𝓝 0) := by
+  have hsum : HasSum (fun i ↦ A.comp (P i)) A := by
+    obtain ⟨B, hB⟩ := hs.of_norm_bounded hb
+    have he : B = A := by
+      ext x
+      exact ((ContinuousLinearMap.apply ℂ H x).hasSum hB).unique (A.hasSum (hP x))
+    exact he ▸ hB
+  have hblock (i : ι) : ∃ h : IsNuclearOperator (A.comp (P i)),
+      traceNorm ⟨_, h⟩ ≤ (m i : ℝ) * b i := by
+    letI := hfin i
+    obtain ⟨h, hle⟩ := packetBlock_traceNorm_le (A.comp (P i)) (hm i)
+    exact ⟨h, hle.trans (mul_le_mul_of_nonneg_left (hb i) (Nat.cast_nonneg _))⟩
+  choose hN hNbound using hblock
+  exact traceNorm_tendsto_of_hasSum_subseries
+    (fun i ↦ ⟨A.comp (P i), hN i⟩) A hsum _ hc hNbound W l hW
+
 end RiemannMasullo.Isolated
